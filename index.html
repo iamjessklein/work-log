@@ -25,9 +25,11 @@ header{display:flex;align-items:flex-end;justify-content:space-between;gap:8px}
 h1{margin:0;font-size:clamp(32px,9vw,44px);line-height:1.02;font-weight:800;text-wrap:balance}
 #hero{flex:none;width:112px;display:flex;flex-direction:column;align-items:center;font-size:12px;text-align:center;line-height:1.2}
 #hero svg{width:100px;height:115px}
-#hero.hop svg{animation:hop .6s ease 2}
-#hero.hop svg{transform-origin:bottom}
-@keyframes hop{50%{transform:scale(1.1,.92) translateY(-4px)}}
+.sprout{transform-origin:10px 15px}
+.sprout.grow{animation:grow .9s ease-out,sway 1.2s .9s ease-in-out}
+.sprout.sway{animation:sway 1.2s ease-in-out}
+@keyframes grow{0%{transform:scale(.6,.4)}65%{transform:scale(1.08,1.15)}100%{transform:scale(1)}}
+@keyframes sway{25%{transform:rotate(-7deg)}75%{transform:rotate(7deg)}}
 .week{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;background:#ffffffb8;border-radius:26px;padding:14px 8px 10px;margin:20px 0 6px}
 .week button{background:none;padding:4px 0;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:13px;min-width:0}
 .week svg{width:100%;max-width:44px;height:auto}
@@ -126,6 +128,7 @@ function plantSvg(d){
   const G='#3f8f3a',L='#7cc552',P='#ff6f91',Q='#e8456f',Y='#ffd23f',S='#e8b04b';
   r(3,22,14,1,'#1d2b2a22');r(4,18,12,4,'#c8603a');r(5,22,10,1,'#a34a2b');r(14,18,2,4,'#a34a2b');
   r(3,16,14,2,'#d9734a');r(15,16,2,2,'#b4532f');r(5,15,10,1,'#5b3a29');
+  px+='<g class="sprout">';
   if(d===0){r(8,13,4,2,S);r(9,12,2,1,S)}
   if(d===1){r(8,14,4,1,S);r(9,12,2,2,L)}
   if(d>=2){const top=[0,0,12,11,10,9,8,7,7,7,7][d];r(9,top,2,15-top,G);
@@ -138,16 +141,22 @@ function plantSvg(d){
   if(d===9){r(7,3,6,3,P);r(8,2,4,1,P);r(8,6,4,1,Q);r(9,3,2,2,Y)}
   if(d===10){r(8,0,4,3,P);r(8,6,4,3,P);r(5,3,3,3,P);r(12,3,3,3,P);
     r(6,1,2,2,Q);r(12,1,2,2,Q);r(6,6,2,2,Q);r(12,6,2,2,Q);r(8,3,4,3,Y);r(9,4,2,1,'#e89b1c')}
-  return `<svg viewBox="0 0 20 23" shape-rendering="crispEdges" role="img" aria-label="Your plant, growth step ${d} of 10">${px}</svg>`;
+  return `<svg viewBox="0 0 20 23" shape-rendering="crispEdges" role="img" aria-label="Your plant, growth step ${d} of 10">${px}</g></svg>`;
 }
-let grown=null;
-function plant(){
-  const n=new Set(all.map(e=>iso(new Date(e.added)))).size;
+const loggedDays=()=>new Set(all.map(e=>iso(new Date(e.added))));
+let growing=false;
+function draw(n){
   const d=n?(n-1)%10+1:0,f=Math.floor(n/10);
   const note=!n?'A seed, waiting':d===10?'In bloom!':`Day ${d} of 10`;
   $('hero').innerHTML=plantSvg(d)+`<span>${note}${f&&d<10?` · ${f} ${f===1?'bloom':'blooms'}`:''}</span>`;
-  if(grown!==null&&n>grown)$('hero').classList.add('hop');
-  grown=n;
+}
+function plant(){if(!growing)draw(loggedDays().size)}
+// After a new entry: show the old plant, then grow it (or just sway if today already counted).
+function celebrate(before){
+  const after=new Set(before).add(today()).size;
+  draw(before.size);
+  $('hero').scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});
+  setTimeout(()=>{draw(after);$('hero').querySelector('.sprout').classList.add(after>before.size?'grow':'sway');growing=false},700);
 }
 function week(){
   const now=new Date(),mon=new Date(now);mon.setHours(12);mon.setDate(now.getDate()-(now.getDay()+6)%7);
@@ -203,8 +212,9 @@ $('f').onsubmit=async ev=>{
   if(!v.task||!v.project){$('status').textContent='Add a description and a project.';return}
   v.id=editing?editing.id:(pending||=Date.now().toString(36)+Math.random().toString(36).slice(2,7));
   $('save').disabled=true;$('status').textContent='Saving…';
-  try{await call({action:'save',entry:v});pending=null;reset();$('status').textContent='Saved.'}
-  catch{$('status').textContent='Could not save. Your text is still here, so try again.'}
+  const before=loggedDays(),isNew=!editing;growing=isNew;
+  try{await call({action:'save',entry:v});pending=null;reset();$('status').textContent='Saved.';if(isNew)celebrate(before)}
+  catch{growing=false;$('status').textContent='Could not save. Your text is still here, so try again.'}
   $('save').disabled=false;
 };
 $('csv').onclick=async()=>{
