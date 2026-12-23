@@ -23,7 +23,11 @@ button{cursor:pointer}button:disabled{opacity:.5;cursor:default}
 <style>
 header{display:flex;align-items:flex-end;justify-content:space-between;gap:8px}
 h1{margin:0;font-size:clamp(32px,9vw,44px);line-height:1.02;font-weight:800;text-wrap:balance}
-header svg{flex:none;width:92px;height:92px}
+#hero{flex:none;width:112px;display:flex;flex-direction:column;align-items:center;font-size:12px;text-align:center;line-height:1.2}
+#hero svg{width:100px;height:115px}
+#hero.hop svg{animation:hop .6s ease 2}
+#hero.hop svg{transform-origin:bottom}
+@keyframes hop{50%{transform:scale(1.1,.92) translateY(-4px)}}
 .week{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;background:#ffffffb8;border-radius:26px;padding:14px 8px 10px;margin:20px 0 6px}
 .week button{background:none;padding:4px 0;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:13px;min-width:0}
 .week svg{width:100%;max-width:44px;height:auto}
@@ -115,8 +119,36 @@ function buddy(kind,color,mood){
 const hash=s=>[...s].reduce((n,c)=>(n*31+c.charCodeAt(0))>>>0,7);
 const iso=d=>d.toLocaleDateString('en-CA');
 const nice=s=>new Date(s+'T12:00').toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'});
-$('hero').innerHTML=buddy(2,'#febc57','happy');
-$('hero').firstChild.style.transform='rotate(8deg)';
+// Pixel plant: one growth step for each day you add an entry. Blooms at 10, then a new seed starts.
+function plantSvg(d){
+  let px='';
+  const r=(x,y,w,h,c)=>px+=`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c}"/>`;
+  const G='#3f8f3a',L='#7cc552',P='#ff6f91',Q='#e8456f',Y='#ffd23f',S='#e8b04b';
+  r(3,22,14,1,'#1d2b2a22');r(4,18,12,4,'#c8603a');r(5,22,10,1,'#a34a2b');r(14,18,2,4,'#a34a2b');
+  r(3,16,14,2,'#d9734a');r(15,16,2,2,'#b4532f');r(5,15,10,1,'#5b3a29');
+  if(d===0){r(8,13,4,2,S);r(9,12,2,1,S)}
+  if(d===1){r(8,14,4,1,S);r(9,12,2,2,L)}
+  if(d>=2){const top=[0,0,12,11,10,9,8,7,7,7,7][d];r(9,top,2,15-top,G);
+    r(7,top-1,2,2,L);r(11,top-1,2,2,L)}
+  if(d>=4){r(6,12,3,2,L);r(5,11,2,2,L)}
+  if(d>=5){r(11,11,3,2,L);r(13,10,2,2,L)}
+  if(d>=6){r(6,9,3,1,G);r(5,8,2,1,L)}
+  if(d===7){r(8,4,4,3,G);r(9,3,2,1,P)}
+  if(d===8){r(8,4,4,3,P);r(9,3,2,1,P);r(8,6,1,1,G);r(11,6,1,1,G)}
+  if(d===9){r(7,3,6,3,P);r(8,2,4,1,P);r(8,6,4,1,Q);r(9,3,2,2,Y)}
+  if(d===10){r(8,0,4,3,P);r(8,6,4,3,P);r(5,3,3,3,P);r(12,3,3,3,P);
+    r(6,1,2,2,Q);r(12,1,2,2,Q);r(6,6,2,2,Q);r(12,6,2,2,Q);r(8,3,4,3,Y);r(9,4,2,1,'#e89b1c')}
+  return `<svg viewBox="0 0 20 23" shape-rendering="crispEdges" role="img" aria-label="Your plant, growth step ${d} of 10">${px}</svg>`;
+}
+let grown=null;
+function plant(){
+  const n=new Set(all.map(e=>iso(new Date(e.added)))).size;
+  const d=n?(n-1)%10+1:0,f=Math.floor(n/10);
+  const note=!n?'A seed, waiting':d===10?'In bloom!':`Day ${d} of 10`;
+  $('hero').innerHTML=plantSvg(d)+`<span>${note}${f&&d<10?` · ${f} ${f===1?'bloom':'blooms'}`:''}</span>`;
+  if(grown!==null&&n>grown)$('hero').classList.add('hop');
+  grown=n;
+}
 function week(){
   const now=new Date(),mon=new Date(now);mon.setHours(12);mon.setDate(now.getDate()-(now.getDay()+6)%7);
   const have=new Set(all.map(e=>e.date));let n=0;
@@ -142,7 +174,7 @@ function render(){
   $('nDays').textContent=new Set(m.map(e=>e.date)).size;
   $('nEntries').textContent=m.length;
   $('nProjects').textContent=new Set(m.map(e=>e.project)).size;
-  week();
+  week();plant();
   $('rows').replaceChildren(...(shown.length?shown.map(card):[el('div',all.length?'Nothing matches these filters.':'Your entries will stack up here.','empty')]));
 }
 function card(e){
