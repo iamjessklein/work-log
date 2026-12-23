@@ -158,6 +158,18 @@ function celebrate(before){
   $('hero').scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});
   setTimeout(()=>{draw(after);$('hero').querySelector('.sprout').classList.add(after>before.size?'grow':'sway');growing=false},700);
 }
+// 8-bit watering can for the week strip. It pours once the day is logged.
+function canSvg(pouring){
+  let px='';
+  const r=(x,y,w,h,c)=>px+=`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c}"/>`;
+  const B=pouring?'#febc57':'#c9d6d3',D=pouring?'#d98f22':'#9fb3af',W='#3ba7e0';
+  r(8,3,5,1,D);r(7,4,1,3,D);r(13,4,1,3,D);
+  r(6,7,9,8,B);r(13,7,2,8,D);r(6,14,9,1,D);r(7,6,7,1,D);
+  r(15,8,2,1,D);r(16,9,1,4,D);r(15,13,2,1,D);
+  r(4,10,2,2,B);r(3,9,2,2,B);r(2,7,2,3,D);r(1,6,2,2,D);
+  if(pouring){r(1,10,1,2,W);r(3,13,1,2,W);r(1,15,1,2,W)}
+  return `<svg viewBox="0 0 18 18" shape-rendering="crispEdges" aria-hidden="true">${px}</svg>`;
+}
 function week(){
   const now=new Date(),mon=new Date(now);mon.setHours(12);mon.setDate(now.getDate()-(now.getDay()+6)%7);
   const have=new Set(all.map(e=>e.date));let n=0;
@@ -165,7 +177,7 @@ function week(){
     const d=new Date(mon);d.setDate(mon.getDate()+i);const k=iso(d);if(have.has(k))n++;
     const b=el('button');b.type='button';b.disabled=k>today();b.setAttribute('aria-pressed',k===$('date').value);
     b.setAttribute('aria-label',nice(k)+(have.has(k)?', logged':', nothing logged'));
-    b.innerHTML=buddy(i,COLORS[i%5],have.has(k)?'happy':k===today()?'wait':'empty');
+    b.innerHTML=have.has(k)?canSvg(true):k===today()?canSvg(false):buddy(0,'','empty');
     b.append(el('span',d.toLocaleDateString('en-US',{weekday:'short'})));
     b.onclick=()=>{$('date').value=k;week();$('task').focus()};
     return b}));
