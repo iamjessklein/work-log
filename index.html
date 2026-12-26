@@ -157,6 +157,18 @@ function buddy(kind,color,mood){
     :'<circle cx="18" cy="24" r="2.8"/><circle cx="30" cy="24" r="2.8"/><path d="M17 31q7 8 14 0Z"/>';
   return `<svg viewBox="0 0 48 48" aria-hidden="true"><g fill="${color}">${shapes[kind%3]}</g><g fill="${ink}">${eyes}</g></svg>`;
 }
+// Each project takes the next color, in the order you first logged it.
+const PROJECT_COLORS=['#ff8f66','#bcabf7','#febc57','#7fd9c9','#ff9fc2','#9fd1ff','#c5e86c','#ffe066'];
+function colorFor(name){
+  const names=[...new Set([...all].sort((a,b)=>a.added.localeCompare(b.added)).map(e=>e.project))];
+  const i=names.indexOf(name);
+  return PROJECT_COLORS[(i<0?names.length:i)%PROJECT_COLORS.length];
+}
+// The form box takes on its project's color
+function tint(item){
+  const name=item.querySelector('.project').value.trim();
+  item.style.borderColor=name?colorFor(name):'';item.style.background=name?colorFor(name)+'26':'';
+}
 const hash=s=>[...s].reduce((n,c)=>(n*31+c.charCodeAt(0))>>>0,7);
 const iso=d=>d.toLocaleDateString('en-CA');
 const nice=s=>new Date(s+'T12:00').toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'});
@@ -266,11 +278,11 @@ function render(){
   $('nDays').textContent=new Set(m.map(e=>e.date)).size;
   $('nEntries').textContent=m.length;
   $('nProjects').textContent=new Set(m.map(e=>e.project)).size;
-  week();plant();items().forEach(fillChips);
+  week();plant();items().forEach(i=>{fillChips(i);tint(i)});
   $('rows').replaceChildren(...(shown.length?shown.map(card):[el('div',all.length?'Nothing matches these filters.':'Your entries will stack up here.','empty')]));
 }
 function card(e){
-  const h=hash(e.project),color=COLORS[h%5];
+  const h=hash(e.project),color=colorFor(e.project);
   const c=el('article');c.style.background=color+'66';
   const face=el('div');face.innerHTML=buddy(h>>>3,color,'happy');
   const t=el('div');
@@ -279,7 +291,7 @@ function card(e){
   if(e.photos){const p=el('p');e.photos.split('\n').filter(u=>u.startsWith('https://')).forEach((u,i)=>{const a=el('a','Photo '+(i+1));a.href=u;a.target='_blank';a.rel='noopener';p.append(a,' ')});t.append(p)}
   t.append(el('small','Added '+stamp(e.added)+(iso(new Date(e.added))!==e.date?' (on a different day)':'')));
   if(e.edited)t.append(el('small','Edited '+stamp(e.edited)));
-  const ed=el('button','Edit');ed.type='button';ed.onclick=()=>{reset();editing=e;const item=items()[0];for(const k of ['task','project','proof'])item.querySelector('.'+k).value=e[k];$('date').value=e.date;syncItems();$('save').textContent='Save changes';$('cancel').hidden=false;week();item.querySelector('.task').focus()};
+  const ed=el('button','Edit');ed.type='button';ed.onclick=()=>{reset();editing=e;const item=items()[0];for(const k of ['task','project','proof'])item.querySelector('.'+k).value=e[k];$('date').value=e.date;tint(item);syncItems();$('save').textContent='Save changes';$('cancel').hidden=false;week();item.querySelector('.task').focus()};
   const del=el('button','Delete');del.type='button';del.onclick=async()=>{
     if(del.textContent==='Delete'){del.textContent='Confirm delete';return}
     try{await call({action:'delete',id:e.id});if(editing&&editing.id===e.id)reset()}catch{$('status').textContent='Could not delete. Try again.'}};
@@ -293,11 +305,12 @@ function syncItems(){
 // Your five most recent projects, one tap each
 function fillChips(item){
   const names=[...new Set([...all].sort((a,b)=>b.added.localeCompare(a.added)).map(e=>e.project))].slice(0,5);
-  item.querySelector('.chips').replaceChildren(...names.map(n=>{const b=el('button',n);b.type='button';b.onclick=()=>{item.querySelector('.project').value=n;item.querySelector('.task').focus()};return b}));
+  item.querySelector('.chips').replaceChildren(...names.map(n=>{const b=el('button',n);b.type='button';b.style.background=colorFor(n);b.onclick=()=>{item.querySelector('.project').value=n;tint(item);item.querySelector('.task').focus()};return b}));
 }
 function addItem(){
   const item=$('tpl').content.firstElementChild.cloneNode(true);
   item.querySelector('.remove').onclick=()=>{item.remove();syncItems()};
+  item.querySelector('.project').oninput=()=>tint(item);
   fillChips(item);$('items').append(item);syncItems();return item;
 }
 function reset(){editing=null;$('items').replaceChildren();addItem();$('save').textContent='Save';$('cancel').hidden=true}
