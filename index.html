@@ -113,9 +113,14 @@ a{color:inherit}
 #years{display:flex;gap:6px;margin-bottom:8px}
 #years button{background:#fff;border-radius:99px;padding:3px 12px;font-size:13px}
 #years button[aria-pressed=true]{background:var(--ink);color:#fff}
-#bed{display:flex;flex-wrap:wrap;align-items:flex-end;gap:6px 2px;min-height:56px;padding:12px 10px 8px;border-radius:20px;background:#cfeeb4}
-#bed button{background:none;padding:0;width:42px;border-radius:6px}
-#bed svg{display:block;width:100%}
+#bed{display:flex;flex-direction:column;gap:18px}
+.plants{display:grid;grid-template-columns:repeat(8,1fr);align-items:end;min-height:44px;padding:0 14px}
+.plants button{background:none;padding:0;border-radius:4px;min-width:0}
+.plants svg{display:block;width:100%}
+/* pixel window box: soil, rim, then the trough */
+.soil{height:7px;margin:-2px 12px 0;background:#5b3a29}
+.rim{height:14px;background:#d9734a;box-shadow:inset -10px 0 #b4532f}
+.trough{height:34px;margin:0 8px;background:#c8603a;box-shadow:inset -12px 0 #a34a2b,inset 0 -7px #a34a2b}
 #gnote{margin:6px 4px 0;font-size:13px;color:var(--mute)}
 </style>
 <section id="garden"><h2>My garden</h2><div id="years"></div><div id="bed"></div><p id="gnote"></p></section>
@@ -192,10 +197,16 @@ function garden(){
   if(!years.includes(gardenYear))gardenYear=years[0];
   $('years').replaceChildren(...years.map(y=>{const b=el('button',String(y));b.type='button';b.setAttribute('aria-pressed',y===gardenYear);b.onclick=()=>{gardenYear=y;garden()};return b}));
   const planted=Object.keys(weeks).filter(m=>yearOf(m)===gardenYear).sort();
-  $('bed').replaceChildren(...planted.map(m=>{
+  const flowers=planted.map(m=>{
     const n=weeks[m].size,text=`Week of ${nice(m).replace(/^\w+, /,'')}: ${n} ${n===1?'day':'days'} logged`;
     const b=el('button');b.type='button';b.title=text;b.setAttribute('aria-label',text);b.innerHTML=plantSvg(stageFor(n),true);
-    b.onclick=()=>$('gnote').textContent=text;return b}));
+    b.onclick=()=>$('gnote').textContent=text;return b});
+  // one window box holds eight weeks
+  const boxes=[];
+  for(let i=0;i<Math.max(flowers.length,1);i+=8){
+    const box=el('div'),row=el('div',null,'plants');row.append(...flowers.slice(i,i+8));
+    box.append(row,el('div',null,'soil'),el('div',null,'rim'),el('div',null,'trough'));boxes.push(box)}
+  $('bed').replaceChildren(...boxes);
   $('gnote').textContent=planted.length?`${planted.length} ${planted.length===1?'week':'weeks'} planted. Tap a plant to see its week.`:'Nothing planted yet. A week moves here once it ends.';
 }
 // After a new entry: show the old plant, then grow it (or sway if it did not change).
