@@ -57,13 +57,28 @@ label input,label textarea{font-size:16px;color:var(--ink);width:100%}
 <label class="wide">Passphrase<input id="pass" type="password" required></label>
 <div class="actions"><button class="main">Connect</button><span id="cstatus" role="status"></span></div>
 </form>
+<style>
+#f{grid-template-columns:1fr}
+#items{display:flex;flex-direction:column;gap:12px}
+.item{display:flex;flex-direction:column;gap:10px;min-width:0;margin:0;padding:14px;border:2px solid #b0f1e6;border-radius:20px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}.chips:empty{display:none}
+.chips button{background:#b0f1e6;border-radius:99px;padding:6px 14px;font-size:14px}
+.remove{align-self:flex-start;background:none;text-decoration:underline;font-size:14px;padding:0}
+#more{border-radius:99px;background:#b0f1e6;font-weight:600}
+</style>
 <form id="f">
-<label class="wide">What did you work on?<textarea id="task" rows="3" required></textarea></label>
-<label>Client or project<input id="project" list="projects" required></label>
 <label>Date<input id="date" type="date" required></label>
-<label class="wide">Proof (link to a file, commit or email, or a note)<input id="proof"></label>
+<div id="items"></div>
+<button type="button" id="more">+ Add another project</button>
+<template id="tpl"><fieldset class="item">
+<label>Client or project<input class="project" list="projects" required></label>
+<div class="chips"></div>
+<label>What did you work on?<textarea class="task" rows="2" required></textarea></label>
+<label>Proof (optional link or note)<input class="proof"></label>
+<button type="button" class="remove">Remove this one</button>
+</fieldset></template>
 <datalist id="projects"></datalist>
-<div class="actions"><button class="main" id="save" disabled>Add entry</button><button type="button" id="cancel" hidden>Cancel edit</button><span id="status" role="status">Loading your log…</span></div>
+<div class="actions"><button class="main" id="save" disabled>Save</button><button type="button" id="cancel" hidden>Cancel edit</button><span id="status" role="status">Loading your log…</span></div>
 </form>
 <style>
 .tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:18px 0 26px}
@@ -103,7 +118,7 @@ async function call(body,c=cfg){
   const res=await fetch(c.url,{method:'POST',body:JSON.stringify({...body,pass:c.pass})});
   const out=await res.json();
   if(out.error)throw new Error(out.error);
-  all=out.entries;ready=true;$('save').disabled=false;render();
+  all=out.entries;ready=true;$('save').disabled=saving;render();
 }
 $('date').value=today();
 function el(tag,text,cls){const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e}
@@ -179,7 +194,7 @@ function week(){
     b.setAttribute('aria-label',nice(k)+(have.has(k)?', logged':', nothing logged'));
     b.innerHTML=have.has(k)?canSvg(true):k===today()?canSvg(false):buddy(0,'','empty');
     b.append(el('span',d.toLocaleDateString('en-US',{weekday:'short'})));
-    b.onclick=()=>{$('date').value=k;week();$('task').focus()};
+    b.onclick=()=>{$('date').value=k;week();items()[0].querySelector('.project').focus()};
     return b}));
   $('cheer').textContent=have.has(today())?`Today is in. ${n} ${n===1?'day':'days'} logged this week.`:'Today is still waiting. Tap a day to log it.';
 }
@@ -195,7 +210,7 @@ function render(){
   $('nDays').textContent=new Set(m.map(e=>e.date)).size;
   $('nEntries').textContent=m.length;
   $('nProjects').textContent=new Set(m.map(e=>e.project)).size;
-  week();plant();
+  week();plant();items().forEach(fillChips);
   $('rows').replaceChildren(...(shown.length?shown.map(card):[el('div',all.length?'Nothing matches these filters.':'Your entries will stack up here.','empty')]));
 }
 function card(e){
@@ -207,27 +222,51 @@ function card(e){
   if(e.proof){const p=el('p');if(/^https:\/\/\S+$/.test(e.proof)){const a=el('a',e.proof);a.href=e.proof;a.target='_blank';a.rel='noopener';p.append(a)}else p.textContent=e.proof;t.append(p)}
   t.append(el('small','Added '+stamp(e.added)+(iso(new Date(e.added))!==e.date?' (on a different day)':'')));
   if(e.edited)t.append(el('small','Edited '+stamp(e.edited)));
-  const ed=el('button','Edit');ed.type='button';ed.onclick=()=>{editing=e;for(const k of ['task','project','date','proof'])$(k).value=e[k];$('save').textContent='Save changes';$('cancel').hidden=false;week();$('task').focus()};
+  const ed=el('button','Edit');ed.type='button';ed.onclick=()=>{reset();editing=e;const item=items()[0];for(const k of ['task','project','proof'])item.querySelector('.'+k).value=e[k];$('date').value=e.date;syncItems();$('save').textContent='Save changes';$('cancel').hidden=false;week();item.querySelector('.task').focus()};
   const del=el('button','Delete');del.type='button';del.onclick=async()=>{
     if(del.textContent==='Delete'){del.textContent='Confirm delete';return}
     try{await call({action:'delete',id:e.id});if(editing&&editing.id===e.id)reset()}catch{$('status').textContent='Could not delete. Try again.'}};
   t.append(ed,del);c.append(face,t);return c;
 }
-function reset(){editing=null;const d=$('date').value;$('f').reset();$('date').value=d;$('save').textContent='Add entry';$('cancel').hidden=true}
+const items=()=>[...$('items').children];
+function syncItems(){
+  items().forEach(i=>i.querySelector('.remove').hidden=items().length<2);
+  $('more').hidden=!!editing;
+}
+// Your five most recent projects, one tap each
+function fillChips(item){
+  const names=[...new Set([...all].sort((a,b)=>b.added.localeCompare(a.added)).map(e=>e.project))].slice(0,5);
+  item.querySelector('.chips').replaceChildren(...names.map(n=>{const b=el('button',n);b.type='button';b.onclick=()=>{item.querySelector('.project').value=n;item.querySelector('.task').focus()};return b}));
+}
+function addItem(){
+  const item=$('tpl').content.firstElementChild.cloneNode(true);
+  item.querySelector('.remove').onclick=()=>{item.remove();syncItems()};
+  fillChips(item);$('items').append(item);syncItems();return item;
+}
+function reset(){editing=null;$('items').replaceChildren();addItem();$('save').textContent='Save';$('cancel').hidden=true}
 $('cancel').onclick=()=>{reset();$('date').value=today();week()};
 $('date').onchange=week;
+$('more').onclick=()=>addItem().querySelector('.project').focus();
 $('fp').onchange=$('fm').onchange=render;
-let pending=null;
+let saving=false;
 $('f').onsubmit=async ev=>{
-  ev.preventDefault();if(!ready)return;
-  const v={};for(const k of ['task','project','date','proof'])v[k]=$(k).value.trim();
-  if(!v.task||!v.project){$('status').textContent='Add a description and a project.';return}
-  v.id=editing?editing.id:(pending||=Date.now().toString(36)+Math.random().toString(36).slice(2,7));
-  $('save').disabled=true;$('status').textContent='Saving…';
-  const before=loggedDays(),isNew=!editing;growing=isNew;
-  try{await call({action:'save',entry:v});pending=null;reset();$('status').textContent='Saved.';if(isNew)celebrate(before)}
-  catch{growing=false;$('status').textContent='Could not save. Your text is still here, so try again.'}
-  $('save').disabled=false;
+  ev.preventDefault();if(!ready||saving)return;
+  const date=$('date').value;
+  const list=items().map(item=>{
+    const v={date};for(const k of ['project','task','proof'])v[k]=item.querySelector('.'+k).value.trim();
+    // the id stays with its box, so trying again never makes a duplicate
+    v.id=editing?editing.id:(item.dataset.id||=Date.now().toString(36)+Math.random().toString(36).slice(2,7));
+    return {item,v};
+  });
+  if(list.some(({v})=>!v.task||!v.project)){$('status').textContent='Each one needs a project and a description.';return}
+  saving=true;$('save').disabled=true;$('status').textContent='Saving…';
+  const before=loggedDays(),isNew=!editing;growing=isNew;let done=0;
+  try{
+    for(const {item,v} of list){await call({action:'save',entry:v});done++;if(done<list.length){item.remove();syncItems()}}
+    reset();$('status').textContent=done>1?`Saved ${done} entries.`:'Saved.';
+  }catch{$('status').textContent=(done?`Saved ${done}. `:'')+'Could not save the rest. Your text is still here, so try again.'}
+  saving=false;$('save').disabled=false;
+  if(isNew&&done)celebrate(before);else{growing=false;plant()}
 };
 $('csv').onclick=async()=>{
   const q=s=>{s=String(s??'');if(/^[=+\-@]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'};
@@ -246,7 +285,7 @@ $('conn').onsubmit=async ev=>{
   try{await call({action:'list'},next);cfg=next;try{localStorage.setItem('worklog',JSON.stringify(cfg))}catch{}$('conn').hidden=true;$('status').textContent=''}
   catch(err){$('cstatus').textContent='Could not connect. '+err.message}
 };
-render();
+addItem();render();
 if(cfg.url){call({action:'list'}).then(()=>$('status').textContent='').catch(err=>{$('status').textContent='';settings('Could not connect. '+err.message)})}
 else{$('status').textContent='Connect your sheet to start saving.';settings()}
 </script>
