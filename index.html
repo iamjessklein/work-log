@@ -121,6 +121,10 @@ a{color:inherit}
 .soil{height:7px;margin:-2px 12px 0;background:#5b3a29}
 .rim{height:14px;background:#d9734a;box-shadow:inset -10px 0 #b4532f}
 .trough{height:34px;margin:0 8px;background:#c8603a;box-shadow:inset -12px 0 #a34a2b,inset 0 -7px #a34a2b}
+/* past eight weeks the box becomes a patch: picket fence, dirt, grass edge */
+.fence{height:22px;margin:0 6px;background:linear-gradient(#0000 7px,#d8b98a 7px 11px,#0000 11px),repeating-linear-gradient(90deg,#f1dcb4 0 8px,#0000 8px 16px)}
+.patch{background:#8b5e3c;border:8px solid #7cc552;box-shadow:0 6px 0 #3f8f3a}
+.patch .plants{row-gap:8px;padding:12px 6px}
 #gnote{margin:6px 4px 0;font-size:13px;color:var(--mute)}
 </style>
 <section id="garden"><h2>My garden</h2><div id="years"></div><div id="bed"></div><p id="gnote"></p></section>
@@ -201,12 +205,11 @@ function garden(){
     const n=weeks[m].size,text=`Week of ${nice(m).replace(/^\w+, /,'')}: ${n} ${n===1?'day':'days'} logged`;
     const b=el('button');b.type='button';b.title=text;b.setAttribute('aria-label',text);b.innerHTML=plantSvg(stageFor(n),true);
     b.onclick=()=>$('gnote').textContent=text;return b});
-  // one window box holds eight weeks
-  const boxes=[];
-  for(let i=0;i<Math.max(flowers.length,1);i+=8){
-    const box=el('div'),row=el('div',null,'plants');row.append(...flowers.slice(i,i+8));
-    box.append(row,el('div',null,'soil'),el('div',null,'rim'),el('div',null,'trough'));boxes.push(box)}
-  $('bed').replaceChildren(...boxes);
+  // a window box holds eight weeks; after that the year moves into a flower patch
+  const box=el('div'),row=el('div',null,'plants');row.append(...flowers);
+  if(flowers.length>8){const patch=el('div',null,'patch');patch.append(row);box.append(el('div',null,'fence'),patch)}
+  else box.append(row,el('div',null,'soil'),el('div',null,'rim'),el('div',null,'trough'));
+  $('bed').replaceChildren(box);
   $('gnote').textContent=planted.length?`${planted.length} ${planted.length===1?'week':'weeks'} planted. Tap a plant to see its week.`:'Nothing planted yet. A week moves here once it ends.';
 }
 // After a new entry: show the old plant, then grow it (or sway if it did not change).
