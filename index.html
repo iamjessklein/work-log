@@ -107,6 +107,18 @@ a{color:inherit}
 <h2>Your log</h2>
 <div class="bar"><select id="fp" aria-label="Filter by project"><option value="">All projects</option></select><input id="fm" type="month" aria-label="Filter by month"><button type="button" id="csv">Download spreadsheet</button></div>
 <div id="rows"></div>
+<style>
+#garden{margin-top:36px}
+#garden h2{font-size:18px}
+#years{display:flex;gap:6px;margin-bottom:8px}
+#years button{background:#fff;border-radius:99px;padding:3px 12px;font-size:13px}
+#years button[aria-pressed=true]{background:var(--ink);color:#fff}
+#bed{display:flex;flex-wrap:wrap;align-items:flex-end;gap:6px 2px;min-height:56px;padding:12px 10px 8px;border-radius:20px;background:#cfeeb4}
+#bed button{background:none;padding:0;width:42px;border-radius:6px}
+#bed svg{display:block;width:100%}
+#gnote{margin:6px 4px 0;font-size:13px;color:var(--mute)}
+</style>
+<section id="garden"><h2>My garden</h2><div id="years"></div><div id="bed"></div><p id="gnote"></p></section>
 <button type="button" id="gear">Connection settings</button>
 </main>
 <script>
@@ -138,12 +150,13 @@ const hash=s=>[...s].reduce((n,c)=>(n*31+c.charCodeAt(0))>>>0,7);
 const iso=d=>d.toLocaleDateString('en-CA');
 const nice=s=>new Date(s+'T12:00').toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'});
 // Pixel plant: one growth step for each day you add an entry. Blooms at 10, then a new seed starts.
-function plantSvg(d){
+function plantSvg(d,inGround){
   let px='';
   const r=(x,y,w,h,c)=>px+=`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c}"/>`;
   const G='#3f8f3a',L='#7cc552',P='#ff6f91',Q='#e8456f',Y='#ffd23f',S='#e8b04b';
+  if(inGround){r(4,15,12,1,'#5b3a29');r(2,16,16,1,'#5b3a29')}else{
   r(3,22,14,1,'#1d2b2a22');r(4,18,12,4,'#c8603a');r(5,22,10,1,'#a34a2b');r(14,18,2,4,'#a34a2b');
-  r(3,16,14,2,'#d9734a');r(15,16,2,2,'#b4532f');r(5,15,10,1,'#5b3a29');
+  r(3,16,14,2,'#d9734a');r(15,16,2,2,'#b4532f');r(5,15,10,1,'#5b3a29');}
   px+='<g class="sprout">';
   if(d===0){r(8,13,4,2,S);r(9,12,2,1,S)}
   if(d===1){r(8,14,4,1,S);r(9,12,2,2,L)}
@@ -157,22 +170,40 @@ function plantSvg(d){
   if(d===9){r(7,3,6,3,P);r(8,2,4,1,P);r(8,6,4,1,Q);r(9,3,2,2,Y)}
   if(d===10){r(8,0,4,3,P);r(8,6,4,3,P);r(5,3,3,3,P);r(12,3,3,3,P);
     r(6,1,2,2,Q);r(12,1,2,2,Q);r(6,6,2,2,Q);r(12,6,2,2,Q);r(8,3,4,3,Y);r(9,4,2,1,'#e89b1c')}
-  return `<svg viewBox="0 0 20 23" shape-rendering="crispEdges" role="img" aria-label="Your plant, growth step ${d} of 10">${px}</g></svg>`;
+  return `<svg viewBox="0 0 20 ${inGround?17:23}" shape-rendering="crispEdges" role="img" aria-label="Plant at growth step ${d} of 10">${px}</g></svg>`;
 }
-const loggedDays=()=>new Set(all.map(e=>iso(new Date(e.added))));
-let growing=false;
+// Each week (Monday to Sunday) has one plant. It grows with each day logged and blooms at 5.
+const STAGES=[0,2,4,6,8,10];
+const stageFor=n=>STAGES[Math.min(n,5)];
+const monday=k=>{const d=new Date(k+'T12:00');d.setDate(d.getDate()-(d.getDay()+6)%7);return iso(d)};
+const weekDays=()=>new Set(all.map(e=>e.date).filter(k=>k&&monday(k)===monday(today())));
+let growing=false,gardenYear=null;
 function draw(n){
-  const d=n?(n-1)%10+1:0,f=Math.floor(n/10);
-  const note=!n?'A seed, waiting':d===10?'In bloom!':`Day ${d} of 10`;
-  $('hero').innerHTML=plantSvg(d)+`<span>${note}${f&&d<10?` · ${f} ${f===1?'bloom':'blooms'}`:''}</span>`;
+  const note=!n?'A new seed':n>=5?'In bloom!':`${n} ${n===1?'day':'days'} this week`;
+  $('hero').innerHTML=plantSvg(stageFor(n))+`<span>${note}</span>`;
 }
-function plant(){if(!growing)draw(loggedDays().size)}
-// After a new entry: show the old plant, then grow it (or just sway if today already counted).
+function plant(){if(!growing)draw(weekDays().size);garden()}
+// Finished weeks are planted in the garden for their year.
+function garden(){
+  const weeks={},now=monday(today());
+  for(const e of all){if(!/^\d{4}-\d\d-\d\d$/.test(e.date))continue;const m=monday(e.date);if(m<now)(weeks[m]||=new Set()).add(e.date)}
+  const yearOf=m=>{const d=new Date(m+'T12:00');d.setDate(d.getDate()+3);return d.getFullYear()};
+  const years=[...new Set([...Object.keys(weeks).map(yearOf),yearOf(now)])].sort((a,b)=>b-a);
+  if(!years.includes(gardenYear))gardenYear=years[0];
+  $('years').replaceChildren(...years.map(y=>{const b=el('button',String(y));b.type='button';b.setAttribute('aria-pressed',y===gardenYear);b.onclick=()=>{gardenYear=y;garden()};return b}));
+  const planted=Object.keys(weeks).filter(m=>yearOf(m)===gardenYear).sort();
+  $('bed').replaceChildren(...planted.map(m=>{
+    const n=weeks[m].size,text=`Week of ${nice(m).replace(/^\w+, /,'')}: ${n} ${n===1?'day':'days'} logged`;
+    const b=el('button');b.type='button';b.title=text;b.setAttribute('aria-label',text);b.innerHTML=plantSvg(stageFor(n),true);
+    b.onclick=()=>$('gnote').textContent=text;return b}));
+  $('gnote').textContent=planted.length?`${planted.length} ${planted.length===1?'week':'weeks'} planted. Tap a plant to see its week.`:'Nothing planted yet. A week moves here once it ends.';
+}
+// After a new entry: show the old plant, then grow it (or sway if it did not change).
 function celebrate(before){
-  const after=new Set(before).add(today()).size;
+  const after=weekDays().size;
   draw(before.size);
   $('hero').scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});
-  setTimeout(()=>{draw(after);$('hero').querySelector('.sprout').classList.add(after>before.size?'grow':'sway');growing=false},700);
+  setTimeout(()=>{draw(after);$('hero').querySelector('.sprout').classList.add(stageFor(after)>stageFor(before.size)?'grow':'sway');growing=false},700);
 }
 // 8-bit watering can for the week strip. It pours once the day is logged.
 function canSvg(pouring){
@@ -274,7 +305,7 @@ $('f').onsubmit=async ev=>{
   if(list.some(({v})=>!v.task||!v.project)){$('status').textContent='Each one needs a project and a description.';return}
   if(!canPhoto&&list.some(({item})=>item.querySelector('.photos').files.length)){$('status').textContent='To add photos, update your Apps Script first, then reload this page.';return}
   saving=true;$('save').disabled=true;$('status').textContent='Saving…';
-  const before=loggedDays(),isNew=!editing;growing=isNew;let done=0;
+  const before=weekDays(),isNew=!editing;growing=isNew;let done=0;
   try{
     for(const {item,v} of list){v.photos=[];for(const file of item.querySelector('.photos').files)v.photos.push(await shrink(file));await call({action:'save',entry:v});done++;if(done<list.length){item.remove();syncItems()}}
     reset();$('status').textContent=done>1?`Saved ${done} entries.`:'Saved.';
