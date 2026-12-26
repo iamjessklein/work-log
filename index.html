@@ -23,7 +23,7 @@ button{cursor:pointer}button:disabled{opacity:.5;cursor:default}
 <style>
 header{display:flex;align-items:flex-end;justify-content:space-between;gap:8px}
 h1{margin:0;font-size:clamp(32px,9vw,44px);line-height:1.02;font-weight:800;text-wrap:balance}
-#hero{flex:none;width:112px;display:flex;flex-direction:column;align-items:center;font-size:12px;text-align:center;line-height:1.2}
+#hero{cursor:pointer;user-select:none;-webkit-tap-highlight-color:transparent;flex:none;width:112px;display:flex;flex-direction:column;align-items:center;font-size:12px;text-align:center;line-height:1.2}
 #hero svg{width:100px;height:115px}
 .sprout{transform-origin:10px 15px}
 .sprout.grow{animation:grow .9s ease-out,sway 1.2s .9s ease-in-out}
@@ -36,7 +36,7 @@ h1{margin:0;font-size:clamp(32px,9vw,44px);line-height:1.02;font-weight:800;text
 .week button[aria-pressed=true]{background:var(--ink);color:#fff}
 #cheer{margin:0 0 18px 8px;font-size:14px;color:var(--mute)}
 </style>
-<header><h1>What did I make today?</h1><div id="hero"></div></header>
+<header><h1>What did I make today?</h1><div id="hero" role="button" tabindex="0" aria-label="Wiggle your plant"></div></header>
 <div class="week" id="week" aria-label="This week"></div>
 <p id="cheer"></p>
 <style>
@@ -194,6 +194,13 @@ function draw(n){
   $('hero').innerHTML=plantSvg(stageFor(n))+`<span>${note}</span>`;
 }
 function plant(){if(!growing)draw(weekDays().size);garden()}
+// Tap (or press Enter on) the plant to make it wiggle.
+function wiggle(){
+  const p=$('hero').querySelector('.sprout');if(!p)return;
+  p.classList.remove('grow','sway');p.getBoundingClientRect();p.classList.add('sway');
+}
+$('hero').onclick=wiggle;
+$('hero').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();wiggle()}};
 // Finished weeks are planted in the garden for their year.
 function garden(){
   const weeks={},now=monday(today());
