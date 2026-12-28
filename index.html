@@ -140,9 +140,10 @@ body.past :is(header,#week,#cheer,#conn,#f,.tiles,#ltitle,#garden,#gear){display
 #bed{display:flex;flex-direction:column;gap:18px}
 .plants{display:grid;grid-template-columns:repeat(8,1fr);align-items:end;min-height:44px;padding:0 14px}
 .plants button{background:none;padding:0;border-radius:4px;min-width:0}
-.plants svg{display:block;width:100%;transform-origin:50% 100%;animation:wiggle 9s ease-in-out infinite}
-/* still most of the time, then a quick shimmy; each plant takes its own turn */
-@keyframes wiggle{0%,86%,100%{transform:none}89%{transform:rotate(-9deg)}92%{transform:rotate(8deg)}95%{transform:rotate(-5deg)}98%{transform:rotate(3deg)}}
+.plants svg{display:block;width:100%;transform-origin:50% 100%;animation:breeze 4s ease-in-out infinite alternate}
+.plants button{cursor:pointer}
+/* a light breeze: each plant starts at a different moment */
+@keyframes breeze{from{transform:rotate(-3deg)}to{transform:rotate(3deg)}}
 /* pixel window box: soil, rim, then the trough */
 .soil{height:7px;margin:-2px 12px 0;background:#5b3a29}
 .rim{height:14px;background:#d9734a;box-shadow:inset -10px 0 #b4532f}
