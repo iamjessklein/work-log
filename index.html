@@ -203,11 +203,11 @@ function plantSvg(d,inGround){
     r(6,1,2,2,Q);r(12,1,2,2,Q);r(6,6,2,2,Q);r(12,6,2,2,Q);r(8,3,4,3,Y);r(9,4,2,1,'#e89b1c')}
   return `<svg viewBox="0 0 20 ${inGround?17:23}" shape-rendering="crispEdges" role="img" aria-label="Plant at growth step ${d} of 10">${px}</g></svg>`;
 }
-// Each week (Monday to Sunday) has one plant. It grows with each day logged and blooms at 5.
+// Each week (Sunday to Saturday) has one plant. It grows with each day logged and blooms at 5.
 const STAGES=[0,2,4,6,8,10];
 const stageFor=n=>STAGES[Math.min(n,5)];
-const monday=k=>{const d=new Date(k+'T12:00');d.setDate(d.getDate()-(d.getDay()+6)%7);return iso(d)};
-const weekDays=()=>new Set(all.map(e=>e.date).filter(k=>k&&monday(k)===monday(today())));
+const weekStart=k=>{const d=new Date(k+'T12:00');d.setDate(d.getDate()-d.getDay());return iso(d)};
+const weekDays=()=>new Set(all.map(e=>e.date).filter(k=>k&&weekStart(k)===weekStart(today())));
 let growing=false,gardenYear=null;
 function draw(n){
   const note=!n?'A new seed':n>=5?'In bloom!':`${n} ${n===1?'day':'days'} this week`;
@@ -223,8 +223,8 @@ $('hero').onclick=wiggle;
 $('hero').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();wiggle()}};
 // Finished weeks are planted in the garden for their year.
 function garden(){
-  const weeks={},now=monday(today());
-  for(const e of all){if(!/^\d{4}-\d\d-\d\d$/.test(e.date))continue;const m=monday(e.date);if(m<now)(weeks[m]||=new Set()).add(e.date)}
+  const weeks={},now=weekStart(today());
+  for(const e of all){if(!/^\d{4}-\d\d-\d\d$/.test(e.date))continue;const m=weekStart(e.date);if(m<now)(weeks[m]||=new Set()).add(e.date)}
   const yearOf=m=>{const d=new Date(m+'T12:00');d.setDate(d.getDate()+3);return d.getFullYear()};
   const years=[...new Set([...Object.keys(weeks).map(yearOf),yearOf(now)])].sort((a,b)=>b-a);
   if(!years.includes(gardenYear))gardenYear=years[0];
@@ -262,10 +262,10 @@ function canSvg(pouring){
   return `<svg viewBox="0 0 18 18" shape-rendering="crispEdges" aria-hidden="true">${px}</svg>`;
 }
 function week(){
-  const now=new Date(),mon=new Date(now);mon.setHours(12);mon.setDate(now.getDate()-(now.getDay()+6)%7);
+  const now=new Date(),first=new Date(now);first.setHours(12);first.setDate(now.getDate()-now.getDay());
   const have=new Set(all.map(e=>e.date));let n=0;
   $('week').replaceChildren(...[0,1,2,3,4,5,6].map(i=>{
-    const d=new Date(mon);d.setDate(mon.getDate()+i);const k=iso(d);if(have.has(k))n++;
+    const d=new Date(first);d.setDate(first.getDate()+i);const k=iso(d);if(have.has(k))n++;
     const b=el('button');b.type='button';b.disabled=k>today();b.setAttribute('aria-pressed',k===$('date').value);
     b.setAttribute('aria-label',nice(k)+(have.has(k)?', logged':', nothing logged'));
     b.innerHTML=have.has(k)?canSvg(true):k===today()?canSvg(false):buddy(0,'','empty');
@@ -274,15 +274,15 @@ function week(){
     return b}));
   $('cheer').textContent=have.has(today())?`Today is in. ${n} ${n===1?'day':'days'} logged this week.`:'Today is still waiting. Tap a day to log it.';
 }
-// A past week has its own page, at #week-YYYY-MM-DD (its Monday).
-function viewing(){const m=location.hash.match(/^#week-(\d{4}-\d\d-\d\d)$/);return m&&m[1]<monday(today())?m[1]:''}
+// A past week has its own page, at #week-YYYY-MM-DD (its Sunday).
+function viewing(){const m=location.hash.match(/^#week-(\d{4}-\d\d-\d\d)$/);return m&&m[1]<weekStart(today())?m[1]:''}
 let returnTo='';
 function render(){
   const names=[...new Set(all.map(e=>e.project))].sort();
   $('projects').replaceChildren(...names.map(n=>new Option(n,n)));
-  const page=viewing(),now=monday(today());
+  const page=viewing(),now=weekStart(today());
   document.body.classList.toggle('past',!!page);
-  const inWeek=all.filter(e=>page?monday(e.date)===page:e.date>=now);
+  const inWeek=all.filter(e=>page?weekStart(e.date)===page:e.date>=now);
   const weekNames=[...new Set(inWeek.map(e=>e.project))].sort(),cur=$('fp').value;
   $('fp').replaceChildren(new Option('All projects',''),...weekNames.map(n=>new Option(n,n)));
   $('fp').value=weekNames.includes(cur)?cur:'';
