@@ -114,6 +114,15 @@ body.past :is(header,#week,#cheer,#conn,#f,.tiles,#ltitle,#garden,#gear){display
 <h1 id="wtitle"></h1>
 <h2 id="ltitle">This week</h2>
 <div class="bar"><select id="fp" aria-label="Filter by project"><option value="">All projects</option></select><button type="button" id="csv">Download spreadsheet</button></div>
+<style>
+#readout:empty{display:none}
+#readout{display:flex;flex-direction:column;gap:10px;margin:6px 0 22px}
+#readout h3{margin:0;font-size:18px}
+.sum{background:#fff;border:2px solid;border-radius:18px;padding:14px}
+.sum pre{margin:0 0 10px;font:14px/1.5 Fraunces,Georgia,serif;white-space:pre-wrap;overflow-wrap:anywhere}
+.sum button{border-radius:99px;padding:5px 18px;font-size:14px;margin-right:6px;background:var(--gold);font-weight:600}
+</style>
+<section id="readout" aria-label="Summaries to share with clients"></section>
 <div id="rows"></div>
 <style>
 #garden{margin-top:36px}
@@ -295,7 +304,37 @@ function render(){
   $('nEntries').textContent=m.length;
   $('nProjects').textContent=new Set(m.map(e=>e.project)).size;
   week();plant();items().forEach(i=>{fillChips(i);tint(i)});
+  readout();
   $('rows').replaceChildren(...(shown.length?shown.map(card):[el('div',page?'Nothing logged this week.':'Nothing logged yet this week.','empty')]));
+}
+// A plain summary per project for the week on screen, ready to send to a client.
+// It leaves out timestamps, private notes and photo links.
+function summary(name,list){
+  const day=k=>nice(k).replace(/^\w+, /,'');
+  const days=[...new Set(list.map(e=>e.date))].sort();
+  const lines=[name+': work summary',days.length>1?day(days[0])+' to '+day(days[days.length-1]):day(days[0]),''];
+  for(const d of days){
+    lines.push(nice(d));
+    for(const e of list.filter(e=>e.date===d).sort((a,b)=>a.added.localeCompare(b.added))){
+      lines.push('• '+e.task);
+      if(/^https:\/\/\S+$/.test(e.proof))lines.push('  '+e.proof);
+    }
+  }
+  return lines.join('\n');
+}
+function readout(){
+  const names=[...new Set(shown.map(e=>e.project))].sort();
+  $('readout').replaceChildren(...(names.length?[el('h3','To share with a client')]:[]),...names.map(n=>{
+    const text=summary(n,shown.filter(e=>e.project===n));
+    const box=el('div',null,'sum');box.style.borderColor=colorFor(n);
+    const pre=el('pre',text);
+    const copy=el('button','Copy');copy.type='button';copy.onclick=async()=>{
+      try{await navigator.clipboard.writeText(text);copy.textContent='Copied'}
+      catch{getSelection().selectAllChildren(pre);copy.textContent='Selected, now copy'}
+      setTimeout(()=>copy.textContent='Copy',2000)};
+    box.append(pre,copy);
+    if(navigator.share){const sh=el('button','Share');sh.type='button';sh.onclick=()=>navigator.share({text}).catch(()=>{});box.append(sh)}
+    return box}));
 }
 function card(e){
   const h=hash(e.project),color=colorFor(e.project);
