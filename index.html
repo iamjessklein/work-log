@@ -311,14 +311,11 @@ function render(){
 // It leaves out timestamps, private notes and photo links.
 function summary(name,list){
   const day=k=>nice(k).replace(/^\w+, /,'');
-  const days=[...new Set(list.map(e=>e.date))].sort();
-  const lines=[name+': work summary',days.length>1?day(days[0])+' to '+day(days[days.length-1]):day(days[0]),''];
-  for(const d of days){
-    lines.push(nice(d));
-    for(const e of list.filter(e=>e.date===d).sort((a,b)=>a.added.localeCompare(b.added))){
-      lines.push('• '+e.task);
-      if(/^https:\/\/\S+$/.test(e.proof))lines.push('  '+e.proof);
-    }
+  const start=viewing()||weekStart(today()),end=new Date(start+'T12:00');end.setDate(end.getDate()+6);
+  const lines=[name+': work summary','Week of '+day(start)+' to '+day(iso(end)),''];
+  for(const e of [...list].sort((a,b)=>a.date.localeCompare(b.date)||a.added.localeCompare(b.added))){
+    lines.push('• '+e.task);
+    if(/^https:\/\/\S+$/.test(e.proof))lines.push('  '+e.proof);
   }
   return lines.join('\n');
 }
