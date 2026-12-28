@@ -104,8 +104,16 @@ a{color:inherit}
 <div style="background:var(--lilac)"><b id="nEntries">0</b>entries this month</div>
 <div style="background:var(--gold)"><b id="nProjects">0</b>projects this month</div>
 </div>
-<h2>Your log</h2>
-<div class="bar"><select id="fp" aria-label="Filter by project"><option value="">All projects</option></select><input id="fm" type="month" aria-label="Filter by month"><button type="button" id="csv">Download spreadsheet</button></div>
+<style>
+#back,#wtitle{display:none}
+body.past #back{display:inline-block;background:#fff;border-radius:99px;margin-bottom:14px}
+body.past #wtitle{display:block;margin:0 0 14px;font-size:30px}
+body.past :is(header,#week,#cheer,#conn,#f,.tiles,#ltitle,#garden,#gear){display:none}
+</style>
+<button type="button" id="back">← Back to this week</button>
+<h1 id="wtitle"></h1>
+<h2 id="ltitle">This week</h2>
+<div class="bar"><select id="fp" aria-label="Filter by project"><option value="">All projects</option></select><button type="button" id="csv">Download spreadsheet</button></div>
 <div id="rows"></div>
 <style>
 #garden{margin-top:36px}
@@ -226,13 +234,13 @@ function garden(){
     const n=weeks[m].size,text=`Week of ${nice(m).replace(/^\w+, /,'')}: ${n} ${n===1?'day':'days'} logged`;
     const b=el('button');b.type='button';b.title=text;b.setAttribute('aria-label',text);b.innerHTML=plantSvg(stageFor(n),true);
     b.firstChild.style.animationDelay=`-${(new Date(m+'T12:00').getDate()*1.7)%9}s`;
-    b.onclick=()=>$('gnote').textContent=text;return b});
+    b.onclick=()=>{location.hash='week-'+m};return b});
   // a window box holds eight weeks; after that the year moves into a flower patch
   const box=el('div'),row=el('div',null,'plants');row.append(...flowers);
   if(flowers.length>8){const patch=el('div',null,'patch');patch.append(row);box.append(el('div',null,'fence'),patch)}
   else box.append(row,el('div',null,'soil'),el('div',null,'rim'),el('div',null,'trough'));
   $('bed').replaceChildren(box);
-  $('gnote').textContent=planted.length?`${planted.length} ${planted.length===1?'week':'weeks'} planted. Tap a plant to see its week.`:'Nothing planted yet. A week moves here once it ends.';
+  $('gnote').textContent=planted.length?`${planted.length} ${planted.length===1?'week':'weeks'} planted. Tap a plant to open that week.`:'Nothing planted yet. A week moves here once it ends.';
 }
 // After a new entry: show the old plant, then grow it (or sway if it did not change).
 function celebrate(before){
@@ -266,20 +274,28 @@ function week(){
     return b}));
   $('cheer').textContent=have.has(today())?`Today is in. ${n} ${n===1?'day':'days'} logged this week.`:'Today is still waiting. Tap a day to log it.';
 }
+// A past week has its own page, at #week-YYYY-MM-DD (its Monday).
+function viewing(){const m=location.hash.match(/^#week-(\d{4}-\d\d-\d\d)$/);return m&&m[1]<monday(today())?m[1]:''}
+let returnTo='';
 function render(){
   const names=[...new Set(all.map(e=>e.project))].sort();
   $('projects').replaceChildren(...names.map(n=>new Option(n,n)));
-  const cur=$('fp').value;
-  $('fp').replaceChildren(new Option('All projects',''),...names.map(n=>new Option(n,n)));
-  $('fp').value=names.includes(cur)?cur:'';
-  shown=all.filter(e=>(!$('fp').value||e.project===$('fp').value)&&(!$('fm').value||e.date.startsWith($('fm').value)))
+  const page=viewing(),now=monday(today());
+  document.body.classList.toggle('past',!!page);
+  const inWeek=all.filter(e=>page?monday(e.date)===page:e.date>=now);
+  const weekNames=[...new Set(inWeek.map(e=>e.project))].sort(),cur=$('fp').value;
+  $('fp').replaceChildren(new Option('All projects',''),...weekNames.map(n=>new Option(n,n)));
+  $('fp').value=weekNames.includes(cur)?cur:'';
+  shown=inWeek.filter(e=>!$('fp').value||e.project===$('fp').value)
     .sort((a,b)=>b.date.localeCompare(a.date)||b.added.localeCompare(a.added));
+  if(page)$('wtitle').textContent='Week of '+nice(page).replace(/^\w+, /,'')+', '+page.slice(0,4);
+  $('csv').textContent=page?'Download this week':'Download all entries';
   const m=all.filter(e=>e.date.startsWith(today().slice(0,7)));
   $('nDays').textContent=new Set(m.map(e=>e.date)).size;
   $('nEntries').textContent=m.length;
   $('nProjects').textContent=new Set(m.map(e=>e.project)).size;
   week();plant();items().forEach(i=>{fillChips(i);tint(i)});
-  $('rows').replaceChildren(...(shown.length?shown.map(card):[el('div',all.length?'Nothing matches these filters.':'Your entries will stack up here.','empty')]));
+  $('rows').replaceChildren(...(shown.length?shown.map(card):[el('div',page?'Nothing logged this week.':'Nothing logged yet this week.','empty')]));
 }
 function card(e){
   const h=hash(e.project),color=colorFor(e.project);
@@ -291,7 +307,7 @@ function card(e){
   if(e.photos){const p=el('p');e.photos.split('\n').filter(u=>u.startsWith('https://')).forEach((u,i)=>{const a=el('a','Photo '+(i+1));a.href=u;a.target='_blank';a.rel='noopener';p.append(a,' ')});t.append(p)}
   t.append(el('small','Added '+stamp(e.added)+(iso(new Date(e.added))!==e.date?' (on a different day)':'')));
   if(e.edited)t.append(el('small','Edited '+stamp(e.edited)));
-  const ed=el('button','Edit');ed.type='button';ed.onclick=()=>{reset();editing=e;const item=items()[0];for(const k of ['task','project','proof'])item.querySelector('.'+k).value=e[k];$('date').value=e.date;tint(item);syncItems();$('save').textContent='Save changes';$('cancel').hidden=false;week();item.querySelector('.task').focus()};
+  const ed=el('button','Edit');ed.type='button';ed.onclick=()=>{returnTo=viewing()?location.hash:'';if(returnTo){history.pushState(null,'',location.pathname+location.search);render()}reset();editing=e;const item=items()[0];for(const k of ['task','project','proof'])item.querySelector('.'+k).value=e[k];$('date').value=e.date;tint(item);syncItems();$('save').textContent='Save changes';$('cancel').hidden=false;week();item.querySelector('.task').focus()};
   const del=el('button','Delete');del.type='button';del.onclick=async()=>{
     if(del.textContent==='Delete'){del.textContent='Confirm delete';return}
     try{await call({action:'delete',id:e.id});if(editing&&editing.id===e.id)reset()}catch{$('status').textContent='Could not delete. Try again.'}};
@@ -314,10 +330,12 @@ function addItem(){
   fillChips(item);$('items').append(item);syncItems();return item;
 }
 function reset(){editing=null;$('items').replaceChildren();addItem();$('save').textContent='Save';$('cancel').hidden=true}
-$('cancel').onclick=()=>{reset();$('date').value=today();week()};
+$('cancel').onclick=()=>{reset();$('date').value=today();week();if(returnTo){location.hash=returnTo;returnTo=''}};
 $('date').onchange=week;
 $('more').onclick=()=>addItem().querySelector('.project').focus();
-$('fp').onchange=$('fm').onchange=render;
+$('fp').onchange=render;
+$('back').onclick=()=>{location.hash=''};
+addEventListener('hashchange',()=>{render();scrollTo(0,0)});
 let saving=false;
 // Shrink each photo before upload. Redrawing it also drops location data.
 async function shrink(file){
@@ -345,14 +363,14 @@ $('f').onsubmit=async ev=>{
   const before=weekDays(),isNew=!editing;growing=isNew;let done=0;
   try{
     for(const {item,v} of list){v.photos=[];for(const file of item.querySelector('.photos').files)v.photos.push(await shrink(file));await call({action:'save',entry:v});done++;if(done<list.length){item.remove();syncItems()}}
-    reset();$('status').textContent=done>1?`Saved ${done} entries.`:'Saved.';
+    reset();if(!isNew&&returnTo){location.hash=returnTo;returnTo=''}$('status').textContent=done>1?`Saved ${done} entries.`:'Saved.';
   }catch{$('status').textContent=(done?`Saved ${done}. `:'')+'Could not save the rest. Your text is still here, so try again.'}
   saving=false;$('save').disabled=false;
   if(isNew&&done)celebrate(before);else{growing=false;plant()}
 };
 $('csv').onclick=async()=>{
   const q=s=>{s=String(s??'');if(/^[=+\-@]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'};
-  const lines=[['Date','Client or project','Work','Proof','Photos','Added','Last edited'],...shown.map(e=>[e.date,e.project,e.task,e.proof,e.photos,stamp(e.added),stamp(e.edited)])];
+  const lines=[['Date','Client or project','Work','Proof','Photos','Added','Last edited'],...(viewing()?shown:[...all].sort((a,b)=>b.date.localeCompare(a.date))).map(e=>[e.date,e.project,e.task,e.proof,e.photos,stamp(e.added),stamp(e.edited)])];
   const link=el('a');link.href=URL.createObjectURL(new Blob(['\ufeff'+lines.map(r=>r.map(q).join(',')).join('\r\n')],{type:'text/csv'}));
   link.download='work-log-'+today()+'.csv';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);
 };
