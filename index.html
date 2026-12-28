@@ -123,7 +123,14 @@ body.past :is(header,#week,#cheer,#conn,#f,.tiles,#ltitle,#garden,#gear){display
 .sum button{border-radius:99px;padding:5px 18px;font-size:14px;margin-right:6px;background:var(--gold);font-weight:600}
 </style>
 <section id="readout" aria-label="Week summary"></section>
-<div id="rows"></div>
+<style>
+#readout{margin:6px 0 0}
+#readout .sum{border-radius:22px 22px 0 0}
+#days{border:2px solid var(--gold);border-top:0;border-radius:0 0 22px 22px;background:#fff;margin-bottom:22px}
+#days summary{cursor:pointer;padding:12px 14px;font-weight:600}
+#days #rows{padding:0 10px 10px}
+</style>
+<details id="days"><summary>See each day</summary><div id="rows"></div></details>
 <style>
 #garden{margin-top:36px}
 #garden h2{font-size:18px}
@@ -305,7 +312,7 @@ function render(){
   $('nProjects').textContent=new Set(m.map(e=>e.project)).size;
   week();plant();items().forEach(i=>{fillChips(i);tint(i)});
   readout();
-  $('rows').replaceChildren(...(shown.length?shown.map(card):[el('div',page?'Nothing logged this week.':'Nothing logged yet this week.','empty')]));
+  $('rows').replaceChildren(...shown.map(card));
 }
 // One card for the week on screen: a readable line for each project.
 // It uses the first line of each entry, and leaves out links, notes and photos.
@@ -319,7 +326,8 @@ function joined(list){
   return list.slice(0,-1).join(sep)+(sep===', '?' and ':'; and ')+list[list.length-1];
 }
 function readout(){
-  if(!shown.length){$('readout').replaceChildren();return}
+  $('days').hidden=!shown.length;
+  if(!shown.length){$('readout').replaceChildren(el('div',viewing()?'Nothing logged this week.':'Nothing logged yet this week.','empty'));return}
   const day=k=>nice(k).replace(/^\w+, /,'');
   const start=viewing()||weekStart(today()),end=new Date(start+'T12:00');end.setDate(end.getDate()+6);
   const title='Week of '+day(start)+' to '+day(iso(end));
@@ -369,7 +377,7 @@ $('date').onchange=week;
 $('more').onclick=()=>addItem().querySelector('.project').focus();
 $('fp').onchange=render;
 $('back').onclick=()=>{location.hash=''};
-addEventListener('hashchange',()=>{render();scrollTo(0,0)});
+addEventListener('hashchange',()=>{$('days').open=false;render();scrollTo(0,0)});
 let saving=false;
 // Shrink each photo before upload. Redrawing it also drops location data.
 async function shrink(file){
