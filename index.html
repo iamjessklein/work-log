@@ -113,7 +113,7 @@ body.past :is(header,#week,#cheer,#conn,#f,.tiles,#ltitle,#garden,#gear){display
 <button type="button" id="back">← Back to this week</button>
 <h1 id="wtitle"></h1>
 <h2 id="ltitle">This week</h2>
-<div class="bar"><select id="fp" aria-label="Filter by project"><option value="">All projects</option></select><button type="button" id="csv">Download spreadsheet</button></div>
+<div class="bar"><select id="fp" aria-label="Filter by project"><option value="">All projects</option></select><button type="button" id="csv" hidden>Download this week</button></div>
 <style>
 #readout:empty{display:none}
 #readout{display:flex;flex-direction:column;gap:10px;margin:6px 0 22px}
@@ -298,7 +298,7 @@ function render(){
   shown=inWeek.filter(e=>!$('fp').value||e.project===$('fp').value)
     .sort((a,b)=>b.date.localeCompare(a.date)||b.added.localeCompare(a.added));
   if(page)$('wtitle').textContent='Week of '+nice(page).replace(/^\w+, /,'')+', '+page.slice(0,4);
-  $('csv').textContent=page?'Download this week':'Download all entries';
+  $('csv').hidden=!page;
   const m=all.filter(e=>e.date.startsWith(today().slice(0,7)));
   $('nDays').textContent=new Set(m.map(e=>e.date)).size;
   $('nEntries').textContent=m.length;
@@ -329,11 +329,7 @@ function readout(){
   const text=title+'\n\n'+lines.join('\n\n');
   const box=el('div',null,'sum'),body=el('div');
   body.append(el('h3',title),...lines.map(l=>el('p',l)));
-  const copy=el('button','Copy');copy.type='button';copy.onclick=async()=>{
-    try{await navigator.clipboard.writeText(text);copy.textContent='Copied'}
-    catch{getSelection().selectAllChildren(body);copy.textContent='Selected, now copy'}
-    setTimeout(()=>copy.textContent='Copy',2000)};
-  box.append(body,copy);$('readout').replaceChildren(box);
+  box.append(body);$('readout').replaceChildren(box);
 }
 function card(e){
   const h=hash(e.project),color=colorFor(e.project);
