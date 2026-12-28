@@ -118,11 +118,11 @@ body.past :is(header,#week,#cheer,#conn,#f,.tiles,#ltitle,#garden,#gear){display
 #readout:empty{display:none}
 #readout{display:flex;flex-direction:column;gap:10px;margin:6px 0 22px}
 #readout h3{margin:0;font-size:18px}
-.sum{background:#fff;border:2px solid;border-radius:18px;padding:14px}
-.sum pre{margin:0 0 10px;font:14px/1.5 Fraunces,Georgia,serif;white-space:pre-wrap;overflow-wrap:anywhere}
+.sum{background:#fff;border:2px solid var(--gold);border-radius:18px;padding:14px}
+.sum p{margin:10px 0;overflow-wrap:anywhere}
 .sum button{border-radius:99px;padding:5px 18px;font-size:14px;margin-right:6px;background:var(--gold);font-weight:600}
 </style>
-<section id="readout" aria-label="Summaries to share with clients"></section>
+<section id="readout" aria-label="Week summary"></section>
 <div id="rows"></div>
 <style>
 #garden{margin-top:36px}
@@ -307,31 +307,33 @@ function render(){
   readout();
   $('rows').replaceChildren(...(shown.length?shown.map(card):[el('div',page?'Nothing logged this week.':'Nothing logged yet this week.','empty')]));
 }
-// A plain summary per project for the week on screen, ready to send to a client.
-// It leaves out timestamps, private notes and photo links.
-function summary(name,list){
-  const day=k=>nice(k).replace(/^\w+, /,'');
-  const start=viewing()||weekStart(today()),end=new Date(start+'T12:00');end.setDate(end.getDate()+6);
-  const lines=[name+': work summary','Week of '+day(start)+' to '+day(iso(end)),''];
-  for(const e of [...list].sort((a,b)=>a.date.localeCompare(b.date)||a.added.localeCompare(b.added))){
-    lines.push('• '+e.task);
-    if(/^https:\/\/\S+$/.test(e.proof))lines.push('  '+e.proof);
-  }
-  return lines.join('\n');
+// One card for the week on screen: a readable line for each project.
+// It uses the first line of each entry, and leaves out links, notes and photos.
+function phrase(task){
+  const t=task.trim().split(/\n|(?<=[.!?])\s/)[0].replace(/[.;,]+$/,'');
+  return /^[A-Z][a-z]*ed\b/.test(t)?t[0].toLowerCase()+t.slice(1):t;
+}
+function joined(list){
+  if(list.length<2)return list.join('');
+  const sep=list.some(t=>t.includes(','))?'; ':', ';
+  return list.slice(0,-1).join(sep)+(sep===', '?' and ':'; and ')+list[list.length-1];
 }
 function readout(){
-  const names=[...new Set(shown.map(e=>e.project))].sort();
-  $('readout').replaceChildren(...(names.length?[el('h3','To share with a client')]:[]),...names.map(n=>{
-    const text=summary(n,shown.filter(e=>e.project===n));
-    const box=el('div',null,'sum');box.style.borderColor=colorFor(n);
-    const pre=el('pre',text);
-    const copy=el('button','Copy');copy.type='button';copy.onclick=async()=>{
-      try{await navigator.clipboard.writeText(text);copy.textContent='Copied'}
-      catch{getSelection().selectAllChildren(pre);copy.textContent='Selected, now copy'}
-      setTimeout(()=>copy.textContent='Copy',2000)};
-    box.append(pre,copy);
-    if(navigator.share){const sh=el('button','Share');sh.type='button';sh.onclick=()=>navigator.share({text}).catch(()=>{});box.append(sh)}
-    return box}));
+  if(!shown.length){$('readout').replaceChildren();return}
+  const day=k=>nice(k).replace(/^\w+, /,'');
+  const start=viewing()||weekStart(today()),end=new Date(start+'T12:00');end.setDate(end.getDate()+6);
+  const title='Week of '+day(start)+' to '+day(iso(end));
+  const ordered=[...shown].sort((a,b)=>a.date.localeCompare(b.date)||a.added.localeCompare(b.added));
+  const lines=[...new Set(ordered.map(e=>e.project))].map(n=>
+    'For '+n+': '+joined([...new Set(ordered.filter(e=>e.project===n).map(e=>phrase(e.task)))])+'.');
+  const text=title+'\n\n'+lines.join('\n\n');
+  const box=el('div',null,'sum'),body=el('div');
+  body.append(el('h3',title),...lines.map(l=>el('p',l)));
+  const copy=el('button','Copy');copy.type='button';copy.onclick=async()=>{
+    try{await navigator.clipboard.writeText(text);copy.textContent='Copied'}
+    catch{getSelection().selectAllChildren(body);copy.textContent='Selected, now copy'}
+    setTimeout(()=>copy.textContent='Copy',2000)};
+  box.append(body,copy);$('readout').replaceChildren(box);
 }
 function card(e){
   const h=hash(e.project),color=colorFor(e.project);
